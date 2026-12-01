@@ -267,8 +267,8 @@ def save_fuel(
 ) -> Path:
     """Save a standalone fuel expense (not linked to any job)."""
     fuel_value = round(float(amount), 2)
-    if fuel_value <= 0:
-        raise ValueError("Fuel amount must be greater than zero")
+    if fuel_value == 0:
+        raise ValueError("Fuel amount cannot be zero")
 
     now = miami_now()
     completed = completion_datetime or now
