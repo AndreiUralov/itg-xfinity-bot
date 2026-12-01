@@ -968,6 +968,7 @@ def _fuel_menu_text(owner_telegram_id: int) -> str:
         "",
         f"Сегодня: <b>${total:.2f}</b> ({count})",
         "<i>Не привязано к работам и не идёт в план.</i>",
+        "<i>Ошибся — в «Другая сумма» можно ввести минус, напр. <code>-40</code>.</i>",
         "",
         "Выбери сумму или введи свою:",
     ]
@@ -1347,9 +1348,12 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         return
 
     if step == "await_standalone_fuel" or step == "pick_fuel":
-        fuel_amount = _parse_tip_amount(text)
+        fuel_amount = _parse_tip_amount(text, allow_negative=True)
         if fuel_amount is None:
-            await update.message.reply_text("⚠️ Введи сумму числом, напр. <code>40</code> или <code>52.30</code>", parse_mode="HTML")
+            await update.message.reply_text(
+                "⚠️ Введи сумму числом, напр. <code>40</code>, <code>52.30</code> или <code>-40</code> чтобы вычесть",
+                parse_mode="HTML",
+            )
             return
         await _save_standalone_fuel(update.message, context, fuel_amount)
         return
@@ -1907,7 +1911,7 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             context.user_data["step"] = "await_standalone_fuel"
             await query.answer()
             await query.message.reply_text(
-                "⛽ Введи сумму на бензин ($), напр. <code>40</code> или <code>52.30</code>",
+                "⛽ Введи сумму на бензин ($), напр. <code>40</code>, <code>52.30</code> или <code>-40</code> чтобы вычесть",
                 parse_mode="HTML",
             )
             return
@@ -2208,9 +2212,13 @@ async def _save_standalone_fuel(target, context, fuel_amount: float) -> None:
         await _respond(target, f"⚠️ Не удалось сохранить бензин: {exc}")
         return
     context.user_data.pop("step", None)
+    if fuel_amount < 0:
+        saved_line = f"✅ <b>Корректировка бензина ${fuel_amount:.2f}</b>"
+    else:
+        saved_line = f"✅ <b>Бензин ${fuel_amount:.2f}</b> добавлен"
     await _respond(
         target,
-        f"✅ <b>Бензин ${fuel_amount:.2f}</b> добавлен\n\n{_format_stats_block(owner_telegram_id)}",
+        f"{saved_line}\n\n{_format_stats_block(owner_telegram_id)}",
         parse_mode="HTML",
         reply_markup=main_menu_keyboard(),
     )
